@@ -4,15 +4,22 @@ import { testApiConnection, DeepSeekError } from './deepseekClient';
 
 /**
  * Register all DeepSeek commands on the given extension context.
+ *
+ * @param context  The extension context (for SecretStorage).
+ * @param onKeyChange  Optional callback invoked after the API key is set or cleared,
+ *                     so the provider can fire `onDidChangeLanguageModelChatInformation`.
  */
-export function registerCommands(context: vscode.ExtensionContext): vscode.Disposable[] {
+export function registerCommands(
+    context: vscode.ExtensionContext,
+    onKeyChange?: () => void,
+): vscode.Disposable[] {
     const disposables: vscode.Disposable[] = [];
 
     disposables.push(
-        vscode.commands.registerCommand('deepseek.setApiKey', () => setApiKeyCommand(context)),
+        vscode.commands.registerCommand('deepseek.setApiKey', () => setApiKeyCommand(context, onKeyChange)),
     );
     disposables.push(
-        vscode.commands.registerCommand('deepseek.clearApiKey', () => clearApiKeyCommand(context)),
+        vscode.commands.registerCommand('deepseek.clearApiKey', () => clearApiKeyCommand(context, onKeyChange)),
     );
     disposables.push(
         vscode.commands.registerCommand('deepseek.testConnection', () => testConnectionCommand(context)),
@@ -21,7 +28,10 @@ export function registerCommands(context: vscode.ExtensionContext): vscode.Dispo
     return disposables;
 }
 
-async function setApiKeyCommand(context: vscode.ExtensionContext): Promise<void> {
+async function setApiKeyCommand(
+    context: vscode.ExtensionContext,
+    onKeyChange?: () => void,
+): Promise<void> {
     const existingKey = await getApiKey(context);
 
     const prompt = existingKey
@@ -47,9 +57,15 @@ async function setApiKeyCommand(context: vscode.ExtensionContext): Promise<void>
 
     await setApiKey(context, key);
     vscode.window.showInformationMessage('DeepSeek API key saved securely.');
+
+    // Notify VS Code that model availability may have changed
+    onKeyChange?.();
 }
 
-async function clearApiKeyCommand(context: vscode.ExtensionContext): Promise<void> {
+async function clearApiKeyCommand(
+    context: vscode.ExtensionContext,
+    onKeyChange?: () => void,
+): Promise<void> {
     const existingKey = await getApiKey(context);
 
     if (!existingKey) {
@@ -69,6 +85,9 @@ async function clearApiKeyCommand(context: vscode.ExtensionContext): Promise<voi
 
     await deleteApiKey(context);
     vscode.window.showInformationMessage('DeepSeek API key removed.');
+
+    // Notify VS Code that model availability may have changed
+    onKeyChange?.();
 }
 
 async function testConnectionCommand(context: vscode.ExtensionContext): Promise<void> {

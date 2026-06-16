@@ -54,7 +54,24 @@ const MODELS: Record<string, ModelInfo> = {
  * appears inside the Copilot Chat model picker.
  */
 export class DeepSeekChatProvider implements vscode.LanguageModelChatProvider<ModelInfo> {
+    private readonly _onDidChange = new vscode.EventEmitter<void>();
+
+    /**
+     * Fired when the set of available models changes (e.g. after API key is set/cleared).
+     * VS Code listens to this to refresh the model picker dropdown.
+     */
+    readonly onDidChangeLanguageModelChatInformation = this._onDidChange.event;
+
     constructor(private readonly context: vscode.ExtensionContext) {}
+
+    /**
+     * Notify VS Code that the model list has changed and should be re-queried.
+     * Call this after API key changes so the dropdown refreshes.
+     */
+    notifyModelsChanged(): void {
+        console.log('[DeepSeekCoder] Firing onDidChangeLanguageModelChatInformation');
+        this._onDidChange.fire();
+    }
 
     /**
      * Provide the list of available DeepSeek models to VS Code.
@@ -64,8 +81,6 @@ export class DeepSeekChatProvider implements vscode.LanguageModelChatProvider<Mo
         _token: vscode.CancellationToken,
     ): Promise<ModelInfo[]> {
         console.log('[DeepSeekCoder] provideLanguageModelChatInformation called. silent:', options.silent);
-        // Always return both models. The API key is checked later when a
-        // response is actually requested, at which point we can prompt.
         const models = Object.values(MODELS);
         console.log('[DeepSeekCoder] Returning', models.length, 'models:', models.map(m => m.id));
         return models;
@@ -86,17 +101,8 @@ export class DeepSeekChatProvider implements vscode.LanguageModelChatProvider<Mo
         // -------- Ensure API key is available --------
         const apiKey = await getApiKey(this.context);
         if (!apiKey) {
-            const setNow = await vscode.window.showWarningMessage(
-                'DeepSeek API key is required to use DeepSeek models. Set one now?',
-                'Set API Key',
-                'Cancel',
-            );
-
-            if (setNow === 'Set API Key') {
-                await vscode.commands.executeCommand('deepseek.setApiKey');
-            }
             throw vscode.LanguageModelError.NotFound(
-                'DeepSeek API key not configured. Use "DeepSeek: Set API Key" to configure.',
+                'DeepSeek API key not configured. Use "DeepSeek: Set API Key" from the Command Palette.',
             );
         }
 
@@ -136,7 +142,6 @@ export class DeepSeekChatProvider implements vscode.LanguageModelChatProvider<Mo
         _token: vscode.CancellationToken,
     ): Promise<number> {
         const content = typeof text === 'string' ? text : contentAsString(text);
-        // Rough approximation: ~4 characters per token for English text.
         return Math.max(1, Math.ceil(content.length / 4));
     }
 }
@@ -156,10 +161,6 @@ function mapRole(role: vscode.LanguageModelChatMessageRole): 'system' | 'user' |
     }
 }
 
-/**
- * Extract a plain-text representation from a chat request message.
- * Handles both string content and the heterogeneous part array.
- */
 function contentAsString(msg: vscode.LanguageModelChatRequestMessage): string {
     if (!msg.content || msg.content.length === 0) {
         return '';
@@ -170,7 +171,6 @@ function contentAsString(msg: vscode.LanguageModelChatRequestMessage): string {
             if (part instanceof vscode.LanguageModelTextPart) {
                 return part.value;
             }
-            // For unknown parts, try a best-effort string conversion
             if (part && typeof part === 'object' && 'value' in part) {
                 return String((part as { value: unknown }).value);
             }
@@ -179,9 +179,6 @@ function contentAsString(msg: vscode.LanguageModelChatRequestMessage): string {
         .join('');
 }
 
-/**
- * Convert a DeepSeek client error into the appropriate VS Code LanguageModelError.
- */
 function mapDeepSeekError(err: DeepSeekError): vscode.LanguageModelError {
     switch (err.code) {
         case 'invalid_key':

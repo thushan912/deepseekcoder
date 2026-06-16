@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import { DeepSeekChatProvider } from './deepseekProvider';
 import { registerCommands } from './commands';
 
+let provider: DeepSeekChatProvider | undefined;
+
 /**
  * Called when the extension is activated.
  *
@@ -16,23 +18,30 @@ export function activate(context: vscode.ExtensionContext): void {
 
     // ---- Language Model Chat Provider ----
     try {
-        const provider = new DeepSeekChatProvider(context);
+        provider = new DeepSeekChatProvider(context);
         const providerDisposable = vscode.lm.registerLanguageModelChatProvider('DeepSeek', provider);
         context.subscriptions.push(providerDisposable);
         console.log('[DeepSeekCoder] LanguageModelChatProvider registered successfully for vendor "DeepSeek"');
+
+        // Fire change event after a short delay so VS Code re-queries the model list
+        // after the provider is fully wired up.
+        setTimeout(() => {
+            provider?.notifyModelsChanged();
+            console.log('[DeepSeekCoder] Initial onDidChange fired to trigger model discovery');
+        }, 500);
     } catch (err) {
         console.error('[DeepSeekCoder] Failed to register LanguageModelChatProvider:', err);
         vscode.window.showErrorMessage(`DeepSeekCoder: Failed to register provider — ${err instanceof Error ? err.message : String(err)}`);
     }
 
     // ---- Commands ----
-    const commandDisposables = registerCommands(context);
+    const commandDisposables = registerCommands(context, () => provider?.notifyModelsChanged());
     for (const disposable of commandDisposables) {
         context.subscriptions.push(disposable);
     }
     console.log('[DeepSeekCoder] Commands registered.');
 
-    // ---- Status bar indicator (optional but helpful) ----
+    // ---- Status bar indicator ----
     const statusBarItem = vscode.window.createStatusBarItem(
         vscode.StatusBarAlignment.Right,
         100,
@@ -49,5 +58,5 @@ export function activate(context: vscode.ExtensionContext): void {
  * Called when the extension is deactivated.
  */
 export function deactivate(): void {
-    // Disposables registered via context.subscriptions are cleaned up automatically.
+    provider = undefined;
 }
