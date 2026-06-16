@@ -1,0 +1,69 @@
+{
+  "name": "deepseek-copilot-provider",
+  "displayName": "DeepSeekCoder — DeepSeek Provider for Copilot Chat",
+  "description": "Use DeepSeek models (deepseek-chat, deepseek-reasoner) inside VS Code Copilot Chat via the official Language Model Chat Provider API.",
+  "version": "0.1.0",
+  "publisher": "deepseekcoder",
+  "license": "MIT",
+  "icon": "deepseekcoder.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/deepseekcoder/deepseek-copilot-provider"
+  },
+  "engines": {
+    "vscode": "^1.116.0"
+  },
+  "categories": [
+    "Chat",
+    "AI",
+    "Machine Learning"
+  ],
+  "keywords": [
+    "deepseek",
+    "copilot",
+    "chat",
+    "ai",
+    "llm",
+    "provider"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguageModelChat:DeepSeek"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "deepseek.setApiKey",
+        "title": "DeepSeek: Set API Key"
+      },
+      {
+        "command": "deepseek.clearApiKey",
+        "title": "DeepSeek: Clear API Key"
+      },
+      {
+        "command": "deepseek.testConnection",
+        "title": "DeepSeek: Test Connection"
+      }
+    ],
+    "languageModelChatProviders": [
+      {
+        "vendor": "DeepSeek",
+        "displayName": "DeepSeekCoder"
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext ts",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.116.0",
+    "typescript": "^5.5.0",
+    "@vscode/vsce": "^3.0.0"
+  }
+}
